@@ -1,0 +1,226 @@
+[
+ {
+  "old": "import fs from \"node:fs\";\nimport path from \"node:path\";\nimport { createRequire } from \"node:module\";\nconst require = createRequire(import.meta.url);\nconst sharp = require(\"sharp\");\n\nimport { THEMES } from \"./lib/themes.mjs\";",
+  "new": "import fs from \"node:fs\";\nimport path from \"node:path\";\nimport { fileURLToPath } from \"node:url\";\nimport { createRequire } from \"node:module\";\nconst require = createRequire(import.meta.url);\nconst sharp = require(\"sharp\");\nimport { createR2Store, normalizePrefix, r2Uri, stripR2Uri } from \"./lib/r2_store.mjs\";\nconst REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), \"..\");\n\nimport { THEMES } from \"./lib/themes.mjs\";",
+  "oldStart": 30,
+  "oldLines": 7,
+  "newStart": 30,
+  "newLines": 10
+ },
+ {
+  "old": "  }\n}\nloadEnv(\"D:/github/imageschedule2/.env\");\nloadEnv(\"D:/github/geo/site/.env\");\n\nconst API_TOKEN = process.env.workers_ai || process.env.CLOUDFLARE_API_TOKEN || \"\";\nconst ACCOUNT_ID = process.env.workers_ai\n  ? \"7890a61c85556347873cab7406eecbf7\"\n  : (process.env.CLOUDFLARE_ACCOUNT_ID || \"\");\n\nconst argv = process.argv.slice(2);",
+  "new": "  }\n}\nloadEnv(path.join(REPO_ROOT, \".env\"));\nif (process.env.R2A_ENV_FILE) loadEnv(process.env.R2A_ENV_FILE);\n\nconst API_TOKEN = process.env.workers_ai || process.env.CLOUDFLARE_API_TOKEN || \"\";\nconst ACCOUNT_ID = process.env.CLOUDFLARE_ACCOUNT_ID || (process.env.workers_ai ? \"7890a61c85556347873cab7406eecbf7\" : \"\");\n\nconst argv = process.argv.slice(2);",
+  "oldStart": 115,
+  "oldLines": 11,
+  "newStart": 118,
+  "newLines": 9
+ },
+ {
+  "old": "if (!MODEL) { console.error(\"bad --model\"); process.exit(2); }\nconst DRY_RUN = argv.includes(\"--dry-run\");\nconst TILES = (arg(\"tiles\", \"\") || \"\").split(\",\").map((s) => s.trim()).filter(Boolean);\nconst OUT = path.resolve(arg(\"out\", \"scratch/iso3d-e2e\"));\nconst STYLES_ARG = (arg(\"styles\", \"all\") || \"all\").toLowerCase();\nconst STYLES = STYLES_ARG === \"all\"",
+  "new": "if (!MODEL) { console.error(\"bad --model\"); process.exit(2); }\nconst DRY_RUN = argv.includes(\"--dry-run\");\n// R2-native mode: --r2-prefix <prefix[,prefix...]> (or --tiles r2:<key>[,r2:<key>...])\n// streams source tiles from Cloudflare R2 into RAM Buffers; --r2-out-prefix\n// uploads renders / pairs / report straight back to R2. Nothing is written to\n// local disk in R2 mode (no work dir). --out is only used for local mode.\nconst R2_PREFIXES = (arg(\"r2-prefix\", \"\") || \"\").split(\",\").map((s) => s.trim()).filter(Boolean).map(normalizePrefix);\nconst OUT_R2_PREFIX = normalizePrefix(arg(\"r2-out-prefix\", \"\"));\nconst R2_BUCKET = arg(\"r2-bucket\", process.env.R2_BUCKET || \"globe\");\nconst R2_MODE = !!OUT_R2_PREFIX;\nconst R2_ARTIFACTS = !argv.includes(\"--no-r2-artifacts\");\nconst SKIP_EXISTING = argv.includes(\"--skip-existing\");\nconst TILES = (arg(\"tiles\", \"\") || \"\").split(\",\").map((s) => s.trim()).filter(Boolean);\nconst R2_TILES = TILES.filter((t) => /^r2:/i.test(t));\nconst R2_INPUT_MODE = R2_PREFIXES.length > 0 || R2_TILES.length > 0;\nconst OUT = R2_MODE ? \"\" : path.resolve(arg(\"out\", \"scratch/iso3d-e2e\"));\nconst SHARD_INDEX = Math.max(0, parseInt(arg(\"shard-index\", \"0\"), 10) || 0);\nconst SHARD_COUNT = Math.max(1, parseInt(arg(\"shard-count\", \"1\"), 10) || 1);\nif (SHARD_INDEX >= SHARD_COUNT) { console.error(\"bad --shard-index/--shard-count\"); process.exit(2); }\nconst MAX_TILES = Math.max(0, parseInt(arg(\"max-tiles\", \"0\"), 10) || 0);\nconst STYLES_ARG = (arg(\"styles\", \"all\") || \"all\").toLowerCase();\nconst STYLES = STYLES_ARG === \"all\"",
+  "oldStart": 131,
+  "oldLines": 6,
+  "newStart": 132,
+  "newLines": 22
+ },
+ {
+  "old": "if (!Number.isFinite(SEED)) { console.error(\"bad --seed: \" + arg(\"seed\", \"\")); process.exit(2); }\nconst RETRY_FROM = arg(\"retry-from\", \"\");\nconst REUSE_BASE = arg(\"base-renders\", \"\") ? path.resolve(arg(\"base-renders\", \"\")) : \"\";\nconst TWO_STAGE = argv.includes(\"--two-stage\") || !!REUSE_BASE;\nconst BASE_STYLE = (arg(\"base-style\", \"\") || (STYLES.includes(\"isometric\") ? \"isometric\" : STYLES[0])).toLowerCase();",
+  "new": "if (!Number.isFinite(SEED)) { console.error(\"bad --seed: \" + arg(\"seed\", \"\")); process.exit(2); }\nconst RETRY_FROM = arg(\"retry-from\", \"\");\nconst REUSE_BASE_RAW = arg(\"base-renders\", \"\");\nconst REUSE_BASE = REUSE_BASE_RAW && !/^r2:/i.test(REUSE_BASE_RAW) ? path.resolve(REUSE_BASE_RAW) : REUSE_BASE_RAW;\nconst TWO_STAGE = argv.includes(\"--two-stage\") || !!REUSE_BASE;\nconst BASE_STYLE = (arg(\"base-style\", \"\") || (STYLES.includes(\"isometric\") ? \"isometric\" : STYLES[0])).toLowerCase();",
+  "oldStart": 200,
+  "oldLines": 5,
+  "newStart": 217,
+  "newLines": 6
+ },
+ {
+  "old": "  if (!ISO3D_STYLES.includes(BASE_STYLE)) { console.error(\"unknown base style: \" + BASE_STYLE); process.exit(2); }\n  if (!STYLES.includes(BASE_STYLE)) { console.error(\"base style must be included in --styles: \" + BASE_STYLE); process.exit(2); }\n  if (REUSE_BASE && !fs.existsSync(REUSE_BASE)) { console.error(\"base-renders directory not found: \" + REUSE_BASE); process.exit(2); }\n}\nif (argv.includes(\"--help\") || argv.includes(\"-h\")) {",
+  "new": "  if (!ISO3D_STYLES.includes(BASE_STYLE)) { console.error(\"unknown base style: \" + BASE_STYLE); process.exit(2); }\n  if (!STYLES.includes(BASE_STYLE)) { console.error(\"base style must be included in --styles: \" + BASE_STYLE); process.exit(2); }\n  if (REUSE_BASE && !/^r2:/i.test(REUSE_BASE) && !fs.existsSync(REUSE_BASE)) { console.error(\"base-renders directory not found: \" + REUSE_BASE); process.exit(2); }\n}\nif (argv.includes(\"--help\") || argv.includes(\"-h\")) {",
+  "oldStart": 207,
+  "oldLines": 5,
+  "newStart": 225,
+  "newLines": 5
+ },
+ {
+  "old": "  console.log(\"       node scripts/iso3d_batch.mjs --retry-from <report.json> --out <dir> [--seed 43] [--water-composite] [--light-normalize] [--dry-run]\");\n  console.log(\"       node scripts/iso3d_batch.mjs --tiles ... --out <dir> --two-stage [--base-style isometric] [--deterministic-sparse --deterministic-max-built 0.30] [--model <cf-model-id>]\");\n  console.log(\"       --two-stage: one canonical FLUX call per tile (base style) and the other styles are derived by geometry-locked style transfer (lib/iso3d_style_transfer.mjs); --per-style-diffusion replaces the 0-call derived path with an explicit FLUX call per style; low-coverage tiles bypass FLUX via --deterministic-sparse. --base-renders <dir> reuses saved base renders (0 paid calls) for the style stage.\");\n  console.log(\"       --geometry-proxy [--proxy-max-built 0.45] [--proxy-min-side 30]: sparse LAND/WATER_STYLE tiles route through a deterministic geometry-proxy pre-pass (lib/iso3d_proxy.mjs). Source footprints are dilated to --proxy-min-side and rasterized into proxy_rgb.png + aligned building_mask.png (QA/fallback layers only, never sent to FLUX); input_image_0 becomes the cue-mode conditioning plate proxy_input.png (flat low-contrast roof tint + thin ridge/eave lines inside the footprint mask, no pre-baked shaded walls), input_image_1 is the per-style palette/swatch card, and every style runs its own FLUX style-workflow call with roof-plane synthesis wording (pitched gable/hip roofs, ridge, eaves, overhangs, material variation). After diffusion, contour/edge overlap, per-box presence and interior roof-detail QA (local variance + edge-orientation diversity) are measured; flat proxy copies with high silhouette recall are re-routed once through the style workflow with building_mask detached and otherwise flagged FAIL_LOW_DETAIL. Omitted footprint boxes are composited from the style proxy patch with LAB mean/std matching, and unprompted hero structures outside the footprint mask are reported. --proxy-mask-input is accepted as a deprecated no-op.\");",
+  "new": "  console.log(\"       node scripts/iso3d_batch.mjs --retry-from <report.json> --out <dir> [--seed 43] [--water-composite] [--light-normalize] [--dry-run]\");\n  console.log(\"       node scripts/iso3d_batch.mjs --tiles ... --out <dir> --two-stage [--base-style isometric] [--deterministic-sparse --deterministic-max-built 0.30] [--model <cf-model-id>]\");\n  console.log(\"       R2-native (zero local disk): node scripts/iso3d_batch.mjs --r2-prefix tmp/base-tiles/<city>/<run>/ --r2-out-prefix tmp/renders/<city>/<run>/ [--styles all] [--dry-run] [--skip-existing] [--no-r2-artifacts] [--shard-index N --shard-count M] [--max-tiles N]\");\n  console.log(\"       R2-native explicit: --tiles r2:<key>[::CLASS],... | --retry-from r2:<report-key> | --base-renders r2:<prefix> [--r2-bucket globe]\");\n  console.log(\"       --two-stage: one canonical FLUX call per tile (base style) and the other styles are derived by geometry-locked style transfer (lib/iso3d_style_transfer.mjs); --per-style-diffusion replaces the 0-call derived path with an explicit FLUX call per style; low-coverage tiles bypass FLUX via --deterministic-sparse. --base-renders <dir> reuses saved base renders (0 paid calls) for the style stage.\");\n  console.log(\"       --geometry-proxy [--proxy-max-built 0.45] [--proxy-min-side 30]: sparse LAND/WATER_STYLE tiles route through a deterministic geometry-proxy pre-pass (lib/iso3d_proxy.mjs). Source footprints are dilated to --proxy-min-side and rasterized into proxy_rgb.png + aligned building_mask.png (QA/fallback layers only, never sent to FLUX); input_image_0 becomes the cue-mode conditioning plate proxy_input.png (flat low-contrast roof tint + thin ridge/eave lines inside the footprint mask, no pre-baked shaded walls), input_image_1 is the per-style palette/swatch card, and every style runs its own FLUX style-workflow call with roof-plane synthesis wording (pitched gable/hip roofs, ridge, eaves, overhangs, material variation). After diffusion, contour/edge overlap, per-box presence and interior roof-detail QA (local variance + edge-orientation diversity) are measured; flat proxy copies with high silhouette recall are re-routed once through the style workflow with building_mask detached and otherwise flagged FAIL_LOW_DETAIL. Omitted footprint boxes are composited from the style proxy patch with LAB mean/std matching, and unprompted hero structures outside the footprint mask are reported. --proxy-mask-input is accepted as a deprecated no-op.\");",
+  "oldStart": 214,
+  "oldLines": 4,
+  "newStart": 232,
+  "newLines": 6
+ },
+ {
+  "old": "}\n\nif (!TILES.length && !RETRY_FROM) {\n  console.error(\"usage: node scripts/iso3d_batch.mjs --tiles <z14/x_y.png,...> --out <dir> [--styles all] [--dry-run]\");\n  console.error(\"   or: node scripts/iso3d_batch.mjs --retry-from <report.json> --out <dir> [--seed 43] [--dry-run]\");\n  process.exit(2);\n}\nfor (const s of STYLES) {\n  if (!ISO3D_STYLES.includes(s)) { console.error(\"unknown style: \" + s); process.exit(2); }",
+  "new": "}\n\nif (!TILES.length && !R2_PREFIXES.length && !RETRY_FROM) {\n  console.error(\"usage: node scripts/iso3d_batch.mjs --tiles <z14/x_y.png,...> --out <dir> [--styles all] [--dry-run]\");\n  console.error(\"   or: node scripts/iso3d_batch.mjs --r2-prefix <r2 prefix> --r2-out-prefix <r2 prefix> [--styles all] [--dry-run]\");\n  console.error(\"   or: node scripts/iso3d_batch.mjs --retry-from <report.json | r2:report-key> --out <dir> [--seed 43] [--dry-run]\");\n  process.exit(2);\n}\nlet r2Store = null;\nif (R2_MODE || R2_INPUT_MODE || /^r2:/i.test(REUSE_BASE) || /^r2:/i.test(RETRY_FROM)) {\n  try {\n    r2Store = createR2Store({ bucket: R2_BUCKET, env: process.env });\n  } catch (e) {\n    console.error(\"R2 store error: \" + e.message);\n    process.exit(2);\n  }\n}\nconst outKey = (rel) => OUT_R2_PREFIX + String(rel).replace(/^\\/+/, \"\");\nconst outExists = async (rel) => {\n  if (R2_MODE) return r2Store.exists(outKey(rel));\n  const p = path.join(OUT, ...rel.split(\"/\"));\n  return fs.existsSync(p);\n};\nconst outBufRead = async (relOrUri) => {\n  if (/^r2:/i.test(relOrUri)) return r2Store.getBuffer(stripR2Uri(relOrUri));\n  return fs.readFileSync(relOrUri);\n};\nfor (const s of STYLES) {\n  if (!ISO3D_STYLES.includes(s)) { console.error(\"unknown style: \" + s); process.exit(2); }",
+  "oldStart": 221,
+  "oldLines": 9,
+  "newStart": 241,
+  "newLines": 29
+ },
+ {
+  "old": "}\n\nconst tasks = [];\nif (RETRY_FROM) {\n  // Gate-reject retry: re-run ONLY the cells whose gate verdict was FAIL in\n  // the previous report, in report order (gate: \"Rejection, never repair\").\n  const rf = path.resolve(RETRY_FROM);\n  if (!fs.existsSync(rf)) { console.error(\"retry report not found: \" + rf); process.exit(2); }\n  const prev = JSON.parse(fs.readFileSync(rf, \"utf8\"));\n  for (const rec of prev.results || []) {\n    if (!rec.ok || (rec.gate && rec.gate.ok)) continue;\n    if (!rec.srcPath || !fs.existsSync(rec.srcPath)) continue;\n    if (!ISO3D_STYLES.includes(rec.style)) continue;\n    const tile = {\n      z: rec.z, x: rec.x, y: rec.y, srcPath: path.resolve(rec.srcPath),\n      forcedClass: rec.forcedClass || null, label: rec.tile || `z${rec.z}/${rec.x}_${rec.y}`,\n    };\n    tasks.push({ tile, style: rec.style });\n  }\n  if (!tasks.length) { console.log(\"iso3d-batch: retry-from has no failed cells\"); process.exit(0); }\n} else for (const entry of TILES) {\n  // \"path/to/z14/x_y.png\" or \"path/to/z14/x_y.png::LAND\" to override the routed\n  // class (a production batch feeds verified classes from Stage 0 masks).\n  const [tf, forcedRaw] = entry.split(\"::\");\n  const forcedClass = forcedRaw ? forcedRaw.trim().toUpperCase() : \"\";",
+  "new": "}\n\nconst TILE_ENTRIES = [...TILES];\nif (R2_PREFIXES.length) {\n  const seen = new Set(TILE_ENTRIES);\n  for (const prefix of R2_PREFIXES) {\n    const keys = await r2Store.listKeys(prefix);\n    const pngs = keys.filter((k) => /\\.png$/i.test(k) && /(?:^|\\/)z\\d+(?:-3d)?\\/\\d+_\\d+\\.png$/i.test(k));\n    if (!pngs.length) console.warn(`iso3d-batch: no base tiles under r2 prefix ${prefix} (objects=${keys.length})`);\n    for (const k of pngs) {\n      const spec = \"r2:\" + k;\n      if (!seen.has(spec)) { seen.add(spec); TILE_ENTRIES.push(spec); }\n    }\n  }\n  console.log(`iso3d-batch: r2 prefixes=${R2_PREFIXES.length} tiles=${TILE_ENTRIES.length - TILES.length}`);\n}\nconst SHARDED_ENTRIES = SHARD_COUNT > 1 ? TILE_ENTRIES.filter((_, i) => i % SHARD_COUNT === SHARD_INDEX) : TILE_ENTRIES;\nif (SHARD_COUNT > 1) console.log(`iso3d-batch: shard ${SHARD_INDEX}/${SHARD_COUNT} entries=${SHARDED_ENTRIES.length}/${TILE_ENTRIES.length}`);\nconst ENTRIES = MAX_TILES > 0 ? SHARDED_ENTRIES.slice(0, MAX_TILES) : SHARDED_ENTRIES;\nif (MAX_TILES > 0) console.log(`iso3d-batch: max-tiles=${MAX_TILES} entries=${ENTRIES.length}/${SHARDED_ENTRIES.length}`);\nconst tasks = [];\nif (RETRY_FROM) {\n  // Gate-reject retry: re-run ONLY the cells whose gate verdict was FAIL in\n  // the previous report, in report order (gate: \"Rejection, never repair\").\n  let prev;\n  if (/^r2:/i.test(RETRY_FROM)) {\n    const rfBuf = await r2Store.getBuffer(stripR2Uri(RETRY_FROM), { optional: true });\n    if (!rfBuf) { console.error(\"retry report not found: \" + RETRY_FROM); process.exit(2); }\n    prev = JSON.parse(rfBuf.toString(\"utf8\"));\n  } else {\n    const rf = path.resolve(RETRY_FROM);\n    if (!fs.existsSync(rf)) { console.error(\"retry report not found: \" + rf); process.exit(2); }\n    prev = JSON.parse(fs.readFileSync(rf, \"utf8\"));\n  }\n  for (const rec of prev.results || []) {\n    if (!rec.ok || (rec.gate && rec.gate.ok)) continue;\n    if (!ISO3D_STYLES.includes(rec.style)) continue;\n    let tile;\n    if (/^r2:/i.test(rec.srcPath || \"\")) {\n      const key = stripR2Uri(rec.srcPath);\n      const m = /z(\\d+)(?:-3d)?[/\\\\](\\d+)_(\\d+)\\.(png|jpe?g|webp)$/i.exec(key);\n      if (!m) continue;\n      tile = {\n        z: Number(m[1]), x: Number(m[2]), y: Number(m[3]), srcPath: r2Uri(R2_BUCKET, key), r2Key: key,\n        forcedClass: rec.forcedClass || null, label: rec.tile || `z${m[1]}/${m[2]}_${m[3]}`,\n      };\n    } else {\n      if (!rec.srcPath || !fs.existsSync(rec.srcPath)) continue;\n      tile = {\n        z: rec.z, x: rec.x, y: rec.y, srcPath: path.resolve(rec.srcPath),\n        forcedClass: rec.forcedClass || null, label: rec.tile || `z${rec.z}/${rec.x}_${rec.y}`,\n      };\n    }\n    tasks.push({ tile, style: rec.style });\n  }\n  if (!tasks.length) { console.log(\"iso3d-batch: retry-from has no failed cells\"); process.exit(0); }\n} else for (const entry of ENTRIES) {\n  // \"path/to/z14/x_y.png\", \"path/to/z14-3d/x_y.png\", \"r2:tmp/base-tiles/.../z15-3d/x_y.png\"\n  // or \"spec::LAND\" to override the routed class (a production batch feeds\n  // verified classes from Stage 0 masks).\n  const [tf, forcedRaw] = entry.split(\"::\");\n  const forcedClass = forcedRaw ? forcedRaw.trim().toUpperCase() : \"\";",
+  "oldStart": 294,
+  "oldLines": 25,
+  "newStart": 334,
+  "newLines": 62
+ },
+ {
+  "old": "    process.exit(2);\n  }\n  const m = /z(\\d+)[/\\\\](\\d+)_(\\d+)\\.(png|jpe?g|webp)$/i.exec(tf);\n  if (!m) { console.error(\"tile path must end in z<z>/<x>_<y>.png : \" + tf); process.exit(2); }\n  const srcPath = path.resolve(tf);\n  if (!fs.existsSync(srcPath)) { console.error(\"tile not found: \" + srcPath); process.exit(2); }\n  const tile = { z: Number(m[1]), x: Number(m[2]), y: Number(m[3]), srcPath, forcedClass: forcedClass || null, label: `z${m[1]}/${m[2]}_${m[3]}` };\n  const styleOrder = TWO_STAGE ? [BASE_STYLE, ...STYLES.filter((s) => s !== BASE_STYLE)] : STYLES;\n  for (const style of styleOrder) tasks.push({ tile, style });",
+  "new": "    process.exit(2);\n  }\n  const isR2Entry = /^r2:/i.test(tf);\n  const spec = isR2Entry ? stripR2Uri(tf) : tf;\n  const m = /z(\\d+)(?:-3d)?[/\\\\](\\d+)_(\\d+)\\.(png|jpe?g|webp)$/i.exec(spec);\n  if (!m) { console.error(\"tile must end in z<z>/<x>_<y>.png or z<z>-3d/<x>_<y>.png : \" + tf); process.exit(2); }\n  let tile;\n  if (isR2Entry) {\n    tile = {\n      z: Number(m[1]), x: Number(m[2]), y: Number(m[3]), srcPath: r2Uri(R2_BUCKET, spec), r2Key: spec,\n      forcedClass: forcedClass || null, label: `z${m[1]}/${m[2]}_${m[3]}`,\n    };\n  } else {\n    const srcPath = path.resolve(tf);\n    if (!fs.existsSync(srcPath)) { console.error(\"tile not found: \" + srcPath); process.exit(2); }\n    tile = { z: Number(m[1]), x: Number(m[2]), y: Number(m[3]), srcPath, forcedClass: forcedClass || null, label: `z${m[1]}/${m[2]}_${m[3]}` };\n  }\n  const styleOrder = TWO_STAGE ? [BASE_STYLE, ...STYLES.filter((s) => s !== BASE_STYLE)] : STYLES;\n  for (const style of styleOrder) tasks.push({ tile, style });",
+  "oldStart": 321,
+  "oldLines": 9,
+  "newStart": 398,
+  "newLines": 19
+ },
+ {
+  "old": "}\n\nfs.mkdirSync(OUT, { recursive: true });\nconst REPORT = path.join(OUT, \"report.json\");\nlet report = { startedAt: new Date().toISOString(), model: MODEL, inputSize: INPUT_SIZE, outSize: OUT_SIZE, guidance: GUIDANCE, seed: SEED, deterministic: DETERMINISTIC_SPARSE ? { enabled: true, maxBuilt: DET_MAX_BUILT } : null, twoStage: TWO_STAGE ? { enabled: true, baseStyle: BASE_STYLE, reuseBaseDir: REUSE_BASE || null, perStyleDiffusion: PER_STYLE_DIFFUSION } : null, proxy: GEOMETRY_PROXY ? { enabled: true, maxBuilt: PROXY_MAX_BUILT, minSideOut: PROXY_MIN_SIDE, maskInput: false, maskDetached: true, styleWorkflow: (TWO_STAGE && !PER_STYLE_DIFFUSION) ? \"base-flux+derived-style-transfer\" : \"per-style-flux\", fallback: true, plateMode: \"cue\", detail: { minBoxShare: ISO3D_PROXY_DEFAULTS.detailMinBoxShare, orientMinBins: ISO3D_PROXY_DEFAULTS.detailOrientMinBins, texMinFrac: ISO3D_PROXY_DEFAULTS.detailTexMinFrac, rerouteRecallMin: ISO3D_PROXY_DEFAULTS.detailRerouteRecallMin, maxReroutes: ISO3D_PROXY_DEFAULTS.detailMaxReroutes } } : null, infill: INFILL_HOUSES || INFILL_TREES ? { maxHouses: INFILL_HOUSES ? INFILL_MAX : 0, maxTrees: INFILL_TREES ? INFILL_TREES_MAX : 0 } : null, retryFrom: RETRY_FROM ? path.resolve(RETRY_FROM) : null, photo: { plate: PHOTO_PLATE ? { enabled: true, grain: true, outlineSoften: true, ao: true, shadow: true, hillshade: true, curbAO: true } : { enabled: false }, proxyVegetation: { enabled: PROXY_VEGETATION, styles: PROXY_VEGETATION_STYLES }, grade: PHOTO_GRADE ? { enabled: true, strength: GRADE_STRENGTH } : { enabled: false }, detailRefine: DETAIL_REFINE ? { enabled: true, strength: DETAIL_REFINE_STRENGTH } : { enabled: false } }, results: [] };\nif (fs.existsSync(REPORT)) {\n  try {\n    const prev = JSON.parse(fs.readFileSync(REPORT, \"utf8\"));\n    report = { ...report, ...prev, results: prev.results || [] };\n  } catch {}\n}\nconst saveReport = () => {\n  report.updatedAt = new Date().toISOString();\n  fs.writeFileSync(REPORT, JSON.stringify(report, null, 1));\n};\n",
+  "new": "}\n\nconst PERSIST_REPORT = !(DRY_RUN && R2_INPUT_MODE);\nif (!R2_MODE && PERSIST_REPORT) fs.mkdirSync(OUT, { recursive: true });\nconst REPORT = R2_MODE ? outKey(\"report.json\") : path.join(OUT, \"report.json\");\nlet report = { startedAt: new Date().toISOString(), model: MODEL, inputSize: INPUT_SIZE, outSize: OUT_SIZE, guidance: GUIDANCE, seed: SEED, r2: R2_MODE ? { bucket: R2_BUCKET, outPrefix: OUT_R2_PREFIX, artifacts: R2_ARTIFACTS } : null, inputR2: R2_INPUT_MODE ? { prefixes: R2_PREFIXES } : null, shard: SHARD_COUNT > 1 ? { index: SHARD_INDEX, count: SHARD_COUNT } : null, deterministic: DETERMINISTIC_SPARSE ? { enabled: true, maxBuilt: DET_MAX_BUILT } : null, twoStage: TWO_STAGE ? { enabled: true, baseStyle: BASE_STYLE, reuseBaseDir: REUSE_BASE || null, perStyleDiffusion: PER_STYLE_DIFFUSION } : null, proxy: GEOMETRY_PROXY ? { enabled: true, maxBuilt: PROXY_MAX_BUILT, minSideOut: PROXY_MIN_SIDE, maskInput: false, maskDetached: true, styleWorkflow: (TWO_STAGE && !PER_STYLE_DIFFUSION) ? \"base-flux+derived-style-transfer\" : \"per-style-flux\", fallback: true, plateMode: \"cue\", detail: { minBoxShare: ISO3D_PROXY_DEFAULTS.detailMinBoxShare, orientMinBins: ISO3D_PROXY_DEFAULTS.detailOrientMinBins, texMinFrac: ISO3D_PROXY_DEFAULTS.detailTexMinFrac, rerouteRecallMin: ISO3D_PROXY_DEFAULTS.detailRerouteRecallMin, maxReroutes: ISO3D_PROXY_DEFAULTS.detailMaxReroutes } } : null, infill: INFILL_HOUSES || INFILL_TREES ? { maxHouses: INFILL_HOUSES ? INFILL_MAX : 0, maxTrees: INFILL_TREES ? INFILL_TREES_MAX : 0 } : null, retryFrom: RETRY_FROM ? (/^r2:/i.test(RETRY_FROM) ? RETRY_FROM : path.resolve(RETRY_FROM)) : null, photo: { plate: PHOTO_PLATE ? { enabled: true, grain: true, outlineSoften: true, ao: true, shadow: true, hillshade: true, curbAO: true } : { enabled: false }, proxyVegetation: { enabled: PROXY_VEGETATION, styles: PROXY_VEGETATION_STYLES }, grade: PHOTO_GRADE ? { enabled: true, strength: GRADE_STRENGTH } : { enabled: false }, detailRefine: DETAIL_REFINE ? { enabled: true, strength: DETAIL_REFINE_STRENGTH } : { enabled: false } }, results: [] };\nconst existingReport = !PERSIST_REPORT\n  ? null\n  : (R2_MODE ? await r2Store.getBuffer(REPORT, { optional: true }) : (fs.existsSync(REPORT) ? fs.readFileSync(REPORT) : null));\nif (existingReport) {\n  try {\n    const prev = JSON.parse(existingReport.toString(\"utf8\"));\n    report = { ...report, ...prev, results: prev.results || [] };\n  } catch {}\n}\nconst saveReport = async () => {\n  if (!PERSIST_REPORT) return;\n  report.updatedAt = new Date().toISOString();\n  const txt = JSON.stringify(report, null, 1);\n  if (R2_MODE) await r2Store.putBuffer(REPORT, Buffer.from(txt), \"application/json\");\n  else fs.writeFileSync(REPORT, txt);\n};\n",
+  "oldStart": 340,
+  "oldLines": 16,
+  "newStart": 427,
+  "newLines": 23
+ },
+ {
+  "old": "async function sourceInfo(t) {\n  if (sourceCache.has(t.srcPath)) return sourceCache.get(t.srcPath);\n  const srcBuf = fs.readFileSync(t.srcPath);\n  const rgb = await loadIso3dRgb(srcBuf, 256);\n  const a = analyzeIso3dRgb(rgb, { grid: GRID });",
+  "new": "async function sourceInfo(t) {\n  if (sourceCache.has(t.srcPath)) return sourceCache.get(t.srcPath);\n  const srcBuf = t.r2Key ? await r2Store.getBuffer(t.r2Key) : fs.readFileSync(t.srcPath);\n  const rgb = await loadIso3dRgb(srcBuf, 256);\n  const a = analyzeIso3dRgb(rgb, { grid: GRID });",
+  "oldStart": 358,
+  "oldLines": 5,
+  "newStart": 452,
+  "newLines": 5
+ },
+ {
+  "old": "  let inputJpeg = si.inputJpeg;\n  if (houseStats.applied || treeStats.applied) {\n    const infDir = path.join(OUT, \"infilled\", \"z\" + tile.z);\n    fs.mkdirSync(infDir, { recursive: true });\n    const infilledPath = path.join(infDir, `${tile.x}_${tile.y}-${style}.png`);\n    fs.writeFileSync(infilledPath, buf);\n    inputJpeg = await sharp(buf)\n      .resize(INPUT_SIZE, INPUT_SIZE, { fit: \"fill\", kernel: sharp.kernel.lanczos3 })",
+  "new": "  let inputJpeg = si.inputJpeg;\n  if (houseStats.applied || treeStats.applied) {\n    let infilledPath = null;\n    if (R2_MODE) {\n      if (R2_ARTIFACTS) {\n        const infKey = outKey(`infilled/z${tile.z}/${tile.x}_${tile.y}-${style}.png`);\n        await r2Store.putBuffer(infKey, buf, \"image/png\");\n        infilledPath = r2Uri(R2_BUCKET, infKey);\n      }\n    } else {\n      const infDir = path.join(OUT, \"infilled\", \"z\" + tile.z);\n      fs.mkdirSync(infDir, { recursive: true });\n      infilledPath = path.join(infDir, `${tile.x}_${tile.y}-${style}.png`);\n      fs.writeFileSync(infilledPath, buf);\n    }\n    inputJpeg = await sharp(buf)\n      .resize(INPUT_SIZE, INPUT_SIZE, { fit: \"fill\", kernel: sharp.kernel.lanczos3 })",
+  "oldStart": 490,
+  "oldLines": 8,
+  "newStart": 584,
+  "newLines": 17
+ },
+ {
+  "old": "  return { data, width: info.width, height: info.height };\n}\nfunction resolveReuseBasePath(dir, style, tile) {\n  const rel = path.join(\"z\" + tile.z, `${tile.x}_${tile.y}.png`);\n  const candidates = [",
+  "new": "  return { data, width: info.width, height: info.height };\n}\nasync function resolveReuseBasePath(dir, style, tile) {\n  const relPosix = \"z\" + tile.z + \"/\" + tile.x + \"_\" + tile.y + \".png\";\n  if (/^r2:/i.test(dir)) {\n    const base = normalizePrefix(stripR2Uri(dir));\n    const candidates = [base + \"renders/\" + style + \"/\" + relPosix, base + style + \"/\" + relPosix, base + relPosix];\n    for (const c of candidates) if (await r2Store.exists(c)) return \"r2:\" + c;\n    return \"\";\n  }\n  const rel = path.join(\"z\" + tile.z, `${tile.x}_${tile.y}.png`);\n  const candidates = [",
+  "oldStart": 567,
+  "oldLines": 5,
+  "newStart": 670,
+  "newLines": 12
+ },
+ {
+  "old": "  if (baseRenderCache.has(key)) return baseRenderCache.get(key);\n  if (!REUSE_BASE) throw new Error(\"two-stage base render missing for tile \" + tile.label + \" (base style \" + BASE_STYLE + \" must finish before derived styles)\");\n  const basePath = resolveReuseBasePath(REUSE_BASE, BASE_STYLE, tile);\n  if (!basePath) throw new Error(\"base render not found under \" + REUSE_BASE + \" for \" + tile.label + \" (\" + BASE_STYLE + \")\");\n  const rawBuf = fs.readFileSync(basePath);\n  const entry = { rawBuf, rgb: await decodedRgb3(rawBuf), path: basePath };\n  baseRenderCache.set(key, entry);\n  return entry;",
+  "new": "  if (baseRenderCache.has(key)) return baseRenderCache.get(key);\n  if (!REUSE_BASE) throw new Error(\"two-stage base render missing for tile \" + tile.label + \" (base style \" + BASE_STYLE + \" must finish before derived styles)\");\n  const basePath = await resolveReuseBasePath(REUSE_BASE, BASE_STYLE, tile);\n  if (!basePath) throw new Error(\"base render not found under \" + REUSE_BASE + \" for \" + tile.label + \" (\" + BASE_STYLE + \")\");\n  const isR2Base = /^r2:/i.test(basePath);\n  const baseKey = isR2Base ? stripR2Uri(basePath) : basePath;\n  const rawBuf = isR2Base ? await r2Store.getBuffer(baseKey) : fs.readFileSync(basePath);\n  const entry = { rawBuf, rgb: await decodedRgb3(rawBuf), path: isR2Base ? r2Uri(R2_BUCKET, baseKey) : basePath };\n  baseRenderCache.set(key, entry);\n  return entry;",
+  "oldStart": 581,
+  "oldLines": 8,
+  "newStart": 691,
+  "newLines": 10
+ },
+ {
+  "old": "  return info;\n}\nfunction saveProxyArtifacts(px, tile) {\n  if (!px || !px.active) return null;\n  if (px.artifacts) return px.artifacts;\n  const dir = path.join(OUT, \"proxy\", \"z\" + tile.z, `${tile.x}_${tile.y}`);\n  fs.mkdirSync(dir, { recursive: true });\n  const proxyRgbPath = path.join(dir, \"proxy_rgb.png\");\n  const buildingMaskPath = path.join(dir, \"building_mask.png\");\n  const proxyInputPath = path.join(dir, \"proxy_input.png\");\n  fs.writeFileSync(proxyRgbPath, px.proxyPngBuf);\n  fs.writeFileSync(buildingMaskPath, px.maskPngBuf);\n  fs.writeFileSync(proxyInputPath, px.platePngBuf);\n  let proxyInputVegPath = null;\n  if (px.platePngBufVeg && px.platePngBufVeg !== px.platePngBuf) {\n    proxyInputVegPath = path.join(dir, \"proxy_input_vegetation.png\");\n    fs.writeFileSync(proxyInputVegPath, px.platePngBufVeg);\n  }\n  let cuePlatePath = null;\n  if (px.cuePlatePngBuf) {\n    cuePlatePath = path.join(dir, \"cue_plate.png\");\n    fs.writeFileSync(cuePlatePath, px.cuePlatePngBuf);\n  }\n  px.artifacts = { proxyRgb: proxyRgbPath, buildingMask: buildingMaskPath, proxyInput: proxyInputPath, ...(proxyInputVegPath ? { proxyInputVegetation: proxyInputVegPath } : {}), ...(cuePlatePath ? { cuePlate: cuePlatePath } : {}) };\n  return px.artifacts;\n}",
+  "new": "  return info;\n}\nasync function saveProxyArtifacts(px, tile) {\n  if (!px || !px.active) return null;\n  if (px.artifacts) return px.artifacts;\n  const files = [\n    [\"proxyRgb\", \"proxy_rgb.png\", px.proxyPngBuf],\n    [\"buildingMask\", \"building_mask.png\", px.maskPngBuf],\n    [\"proxyInput\", \"proxy_input.png\", px.platePngBuf],\n  ];\n  if (px.platePngBufVeg && px.platePngBufVeg !== px.platePngBuf) files.push([\"proxyInputVegetation\", \"proxy_input_vegetation.png\", px.platePngBufVeg]);\n  if (px.cuePlatePngBuf) files.push([\"cuePlate\", \"cue_plate.png\", px.cuePlatePngBuf]);\n  const artifacts = {};\n  if (R2_MODE) {\n    if (!R2_ARTIFACTS) { px.artifacts = null; return null; }\n    for (const [field, name, buf] of files) {\n      const key = outKey(`proxy/z${tile.z}/${tile.x}_${tile.y}/${name}`);\n      await r2Store.putBuffer(key, buf, \"image/png\");\n      artifacts[field] = r2Uri(R2_BUCKET, key);\n    }\n  } else {\n    const dir = path.join(OUT, \"proxy\", \"z\" + tile.z, `${tile.x}_${tile.y}`);\n    fs.mkdirSync(dir, { recursive: true });\n    for (const [field, name, buf] of files) {\n      const p = path.join(dir, name);\n      fs.writeFileSync(p, buf);\n      artifacts[field] = p;\n    }\n  }\n  px.artifacts = artifacts;\n  return px.artifacts;\n}",
+  "oldStart": 711,
+  "oldLines": 26,
+  "newStart": 823,
+  "newLines": 32
+ },
+ {
+  "old": "for (const task of tasks) {\n  const { tile, style } = task;\n  const si = await sourceInfo(tile);\n  const detEligible = detEligibleFor(si);",
+  "new": "for (const task of tasks) {\n  const { tile, style } = task;\n  if (SKIP_EXISTING && !DRY_RUN) {\n    const renderRelSkip = `renders/${style}/z${tile.z}/${tile.x}_${tile.y}.png`;\n    const skipTarget = R2_MODE ? outKey(renderRelSkip) : path.join(OUT, ...renderRelSkip.split(\"/\"));\n    const exists = R2_MODE ? await r2Store.exists(skipTarget) : fs.existsSync(skipTarget);\n    if (exists) {\n      if (TWO_STAGE && style === BASE_STYLE && !baseRenderCache.has(tile.srcPath)) {\n        const buf = R2_MODE ? await r2Store.getBuffer(skipTarget) : fs.readFileSync(skipTarget);\n        baseRenderCache.set(tile.srcPath, { rawBuf: buf, rgb: await decodedRgb3(buf), path: R2_MODE ? r2Uri(R2_BUCKET, skipTarget) : skipTarget });\n      }\n      console.log(`[skip] ${tile.label} ${style} render already exists`);\n      continue;\n    }\n  }\n  const si = await sourceInfo(tile);\n  const detEligible = detEligibleFor(si);",
+  "oldStart": 789,
+  "oldLines": 4,
+  "newStart": 907,
+  "newLines": 17
+ },
+ {
+  "old": "    } else {\n      const ref = await swatchBuf(style, refKind, swatchVariant);\n      if (px.active) saveProxyArtifacts(px, tile);\n      console.log(\n        `style-workflow: ${tile.label} style=${style} input=${px.active ? \"proxy_input.png\" : \"source\"} ref=${ref.name} mode=flux${px.active ? \" mask=detached\" : \"\"}`",
+  "new": "    } else {\n      const ref = await swatchBuf(style, refKind, swatchVariant);\n      if (px.active) await saveProxyArtifacts(px, tile);\n      console.log(\n        `style-workflow: ${tile.label} style=${style} input=${px.active ? \"proxy_input.png\" : \"source\"} ref=${ref.name} mode=flux${px.active ? \" mask=detached\" : \"\"}`",
+  "oldStart": 978,
+  "oldLines": 5,
+  "newStart": 1109,
+  "newLines": 5
+ },
+ {
+  "old": "    let proxyQa = null;\n    if (px.active && !isDerived) {\n      saveProxyArtifacts(px, tile);\n      let qa = await proxyQaFor(outBuf, px, style, { attempts: 0 });\n      outBuf = qa.outBuf;",
+  "new": "    let proxyQa = null;\n    if (px.active && !isDerived) {\n      await saveProxyArtifacts(px, tile);\n      let qa = await proxyQaFor(outBuf, px, style, { attempts: 0 });\n      outBuf = qa.outBuf;",
+  "oldStart": 999,
+  "oldLines": 5,
+  "newStart": 1130,
+  "newLines": 5
+ },
+ {
+  "old": "    }\n    const meta = await sharp(finalBuf).metadata();\n    const outDir = path.join(OUT, \"renders\", style, \"z\" + tile.z);\n    fs.mkdirSync(outDir, { recursive: true });\n    const outPath = path.join(outDir, `${tile.x}_${tile.y}.png`);\n    await sharp(finalBuf).png().toFile(outPath);\n    // CRITICAL: every paid render ships with the ORIGINAL input satellite\n    // tile beside it (lib/iso3d_pairs.mjs) so the delivered output can always\n    // be reviewed against the ground truth it was conditioned on.\n    const pairDir = path.join(OUT, \"pairs\", style, \"z\" + tile.z);\n    fs.mkdirSync(pairDir, { recursive: true });\n    const pairPath = path.join(pairDir, `${tile.x}_${tile.y}.png`);\n    const pair = await composeIso3dPairBuf({\n      satBuf: si.srcBuf, renderBuf: finalBuf, tileLabel: tile.label, style, rightLabel: ISO3D_PAIR_RIGHT_LABEL,\n    });\n    fs.writeFileSync(pairPath, pair.buf);\n\n    const renderRgb = await loadIso3dRgb(finalBuf, 256);",
+  "new": "    }\n    const meta = await sharp(finalBuf).metadata();\n    let outPath;\n    let pairPath;\n    if (R2_MODE) {\n      // R2-native: encode in RAM and PUT straight back to R2; no local files.\n      const renderKey = outKey(`renders/${style}/z${tile.z}/${tile.x}_${tile.y}.png`);\n      await r2Store.putBuffer(renderKey, await sharp(finalBuf).png().toBuffer(), \"image/png\");\n      outPath = r2Uri(R2_BUCKET, renderKey);\n      // CRITICAL: every paid render ships with the ORIGINAL input satellite\n      // tile beside it (lib/iso3d_pairs.mjs) so the delivered output can always\n      // be reviewed against the ground truth it was conditioned on.\n      const pair = await composeIso3dPairBuf({\n        satBuf: si.srcBuf, renderBuf: finalBuf, tileLabel: tile.label, style, rightLabel: ISO3D_PAIR_RIGHT_LABEL,\n      });\n      const pairKey = outKey(`pairs/${style}/z${tile.z}/${tile.x}_${tile.y}.png`);\n      await r2Store.putBuffer(pairKey, pair.buf, \"image/png\");\n      pairPath = r2Uri(R2_BUCKET, pairKey);\n    } else {\n      const outDir = path.join(OUT, \"renders\", style, \"z\" + tile.z);\n      fs.mkdirSync(outDir, { recursive: true });\n      outPath = path.join(outDir, `${tile.x}_${tile.y}.png`);\n      await sharp(finalBuf).png().toFile(outPath);\n      // CRITICAL: every paid render ships with the ORIGINAL input satellite\n      // tile beside it (lib/iso3d_pairs.mjs) so the delivered output can always\n      // be reviewed against the ground truth it was conditioned on.\n      const pairDir = path.join(OUT, \"pairs\", style, \"z\" + tile.z);\n      fs.mkdirSync(pairDir, { recursive: true });\n      pairPath = path.join(pairDir, `${tile.x}_${tile.y}.png`);\n      const pair = await composeIso3dPairBuf({\n        satBuf: si.srcBuf, renderBuf: finalBuf, tileLabel: tile.label, style, rightLabel: ISO3D_PAIR_RIGHT_LABEL,\n      });\n      fs.writeFileSync(pairPath, pair.buf);\n    }\n\n    const renderRgb = await loadIso3dRgb(finalBuf, 256);",
+  "oldStart": 1094,
+  "oldLines": 18,
+  "newStart": 1225,
+  "newLines": 36
+ },
+ {
+  "old": "        if (compLight.applied) lightBuf = compLight.buf;\n      }\n      const lightDir = path.join(OUT, \"renders-light\", style, \"z\" + tile.z);\n      fs.mkdirSync(lightDir, { recursive: true });\n      lightPath = path.join(lightDir, `${tile.x}_${tile.y}.png`);\n      await sharp(lightBuf).png().toFile(lightPath);\n      const lightPairDir = path.join(OUT, \"pairs-light\", style, \"z\" + tile.z);\n      fs.mkdirSync(lightPairDir, { recursive: true });\n      lightPairPath = path.join(lightPairDir, `${tile.x}_${tile.y}.png`);\n      const lightPair = await composeIso3dPairBuf({\n        satBuf: si.srcBuf, renderBuf: lightBuf, tileLabel: tile.label, style, rightLabel: ISO3D_PAIR_LIGHT_RIGHT_LABEL,\n      });\n      fs.writeFileSync(lightPairPath, lightPair.buf);\n      lightNormalize = ln.stats;\n    }",
+  "new": "        if (compLight.applied) lightBuf = compLight.buf;\n      }\n      if (R2_MODE) {\n        const lightKey = outKey(`renders-light/${style}/z${tile.z}/${tile.x}_${tile.y}.png`);\n        await r2Store.putBuffer(lightKey, await sharp(lightBuf).png().toBuffer(), \"image/png\");\n        lightPath = r2Uri(R2_BUCKET, lightKey);\n        const lightPair = await composeIso3dPairBuf({\n          satBuf: si.srcBuf, renderBuf: lightBuf, tileLabel: tile.label, style, rightLabel: ISO3D_PAIR_LIGHT_RIGHT_LABEL,\n        });\n        const lightPairKey = outKey(`pairs-light/${style}/z${tile.z}/${tile.x}_${tile.y}.png`);\n        await r2Store.putBuffer(lightPairKey, lightPair.buf, \"image/png\");\n        lightPairPath = r2Uri(R2_BUCKET, lightPairKey);\n      } else {\n        const lightDir = path.join(OUT, \"renders-light\", style, \"z\" + tile.z);\n        fs.mkdirSync(lightDir, { recursive: true });\n        lightPath = path.join(lightDir, `${tile.x}_${tile.y}.png`);\n        await sharp(lightBuf).png().toFile(lightPath);\n        const lightPairDir = path.join(OUT, \"pairs-light\", style, \"z\" + tile.z);\n        fs.mkdirSync(lightPairDir, { recursive: true });\n        lightPairPath = path.join(lightPairDir, `${tile.x}_${tile.y}.png`);\n        const lightPair = await composeIso3dPairBuf({\n          satBuf: si.srcBuf, renderBuf: lightBuf, tileLabel: tile.label, style, rightLabel: ISO3D_PAIR_LIGHT_RIGHT_LABEL,\n        });\n        fs.writeFileSync(lightPairPath, lightPair.buf);\n      }\n      lightNormalize = ln.stats;\n    }",
+  "oldStart": 1140,
+  "oldLines": 15,
+  "newStart": 1289,
+  "newLines": 27
+ },
+ {
+  "old": "    };\n    report.results.push(rec);\n    saveReport();\n    const proxyTag = proxyQa ? ` proxy=${proxyQa.status}${proxyQa.rerouted ? \"+rerouted\" : \"\"}` : \"\";\n    console.log(",
+  "new": "    };\n    report.results.push(rec);\n    await saveReport();\n    const proxyTag = proxyQa ? ` proxy=${proxyQa.status}${proxyQa.rerouted ? \"+rerouted\" : \"\"}` : \"\";\n    console.log(",
+  "oldStart": 1178,
+  "oldLines": 5,
+  "newStart": 1339,
+  "newLines": 5
+ },
+ {
+  "old": "  } catch (e) {\n    report.results.push({ ...baseRec, ok: false, error: String(e.message).slice(0, 300), ms: Date.now() - t0 });\n    saveReport();\n    console.log(`FAIL ${tile.label} ${style}: ${String(e.message).slice(0, 160)}`);\n  }",
+  "new": "  } catch (e) {\n    report.results.push({ ...baseRec, ok: false, error: String(e.message).slice(0, 300), ms: Date.now() - t0 });\n    await saveReport();\n    console.log(`FAIL ${tile.label} ${style}: ${String(e.message).slice(0, 160)}`);\n  }",
+  "oldStart": 1185,
+  "oldLines": 5,
+  "newStart": 1346,
+  "newLines": 5
+ },
+ {
+  "old": "    ok: qaCells.length > 0 && passCount === qaCells.length && failLowDetail === 0,\n  };\n  saveReport();\n  console.log(`iso3d-proxy: cells=${qaCells.length} recallMin=${recallMin} edgeMin=${edgeMin} detailOk=${detailOk}/${qaCells.length} pass=${passCount} FAIL_LOW_DETAIL=${failLowDetail} rerouted=${rerouted}`);\n  for (const r of qaCells) if (r.proxyQa.status !== \"PASS\") console.log(`  proxy detail FAIL_LOW_DETAIL ${r.cellId}: frac=${r.proxyQa.detail ? r.proxyQa.detail.detailFraction : \"n/a\"} bins=${r.proxyQa.detail ? r.proxyQa.detail.meanEdgeBins : \"n/a\"} initial=${r.proxyQa.initialStatus || \"n/a\"} rerouted=${r.proxyQa.rerouted ? 1 : 0}`);\n}\nsaveReport();\n// Cross-style consistency gate: group the finished renders per tile and check\n// that the five styles agree on built structure, canopy and (on water tiles)",
+  "new": "    ok: qaCells.length > 0 && passCount === qaCells.length && failLowDetail === 0,\n  };\n  await saveReport();\n  console.log(`iso3d-proxy: cells=${qaCells.length} recallMin=${recallMin} edgeMin=${edgeMin} detailOk=${detailOk}/${qaCells.length} pass=${passCount} FAIL_LOW_DETAIL=${failLowDetail} rerouted=${rerouted}`);\n  for (const r of qaCells) if (r.proxyQa.status !== \"PASS\") console.log(`  proxy detail FAIL_LOW_DETAIL ${r.cellId}: frac=${r.proxyQa.detail ? r.proxyQa.detail.detailFraction : \"n/a\"} bins=${r.proxyQa.detail ? r.proxyQa.detail.meanEdgeBins : \"n/a\"} initial=${r.proxyQa.initialStatus || \"n/a\"} rerouted=${r.proxyQa.rerouted ? 1 : 0}`);\n}\nawait saveReport();\n// Cross-style consistency gate: group the finished renders per tile and check\n// that the five styles agree on built structure, canopy and (on water tiles)",
+  "oldStart": 1213,
+  "oldLines": 9,
+  "newStart": 1374,
+  "newLines": 9
+ },
+ {
+  "old": "    const groups = new Map();\n    for (const rec of report.results) {\n      if (!rec || rec.dryRun || !rec.ok || !rec.outPath || !rec.style || !fs.existsSync(rec.outPath)) continue;\n      const key = rec.tile || `z${rec.z}/${rec.x}_${rec.y}`;\n      let g = groups.get(key);",
+  "new": "    const groups = new Map();\n    for (const rec of report.results) {\n      if (!rec || rec.dryRun || !rec.ok || !rec.outPath || !rec.style) continue;\n      const recExists = /^r2:/i.test(rec.outPath) ? await r2Store.exists(stripR2Uri(rec.outPath)) : fs.existsSync(rec.outPath);\n      if (!recExists) continue;\n      const key = rec.tile || `z${rec.z}/${rec.x}_${rec.y}`;\n      let g = groups.get(key);",
+  "oldStart": 1225,
+  "oldLines": 5,
+  "newStart": 1386,
+  "newLines": 7
+ },
+ {
+  "old": "      const renders = [];\n      for (const rec of g.renders.values()) {\n        const renderRgb = await loadIso3dRgb(fs.readFileSync(rec.outPath), 256);\n        renders.push({ style: rec.style, seed: rec.seed, renderRgb });\n      }",
+  "new": "      const renders = [];\n      for (const rec of g.renders.values()) {\n        const renderBufRec = /^r2:/i.test(rec.outPath) ? await r2Store.getBuffer(stripR2Uri(rec.outPath)) : fs.readFileSync(rec.outPath);\n        const renderRgb = await loadIso3dRgb(renderBufRec, 256);\n        renders.push({ style: rec.style, seed: rec.seed, renderRgb });\n      }",
+  "oldStart": 1236,
+  "oldLines": 5,
+  "newStart": 1399,
+  "newLines": 6
+ },
+ {
+  "old": "      tiles: consistencyTiles,\n    };\n    saveReport();\n    console.log(`iso3d-consistency: tiles=${consistencyTiles.length} passed=${passed} failed=${consistencyTiles.length - passed}`);\n    for (const t of consistencyTiles) {",
+  "new": "      tiles: consistencyTiles,\n    };\n    await saveReport();\n    console.log(`iso3d-consistency: tiles=${consistencyTiles.length} passed=${passed} failed=${consistencyTiles.length - passed}`);\n    for (const t of consistencyTiles) {",
+  "oldStart": 1257,
+  "oldLines": 5,
+  "newStart": 1421,
+  "newLines": 5
+ },
+ {
+  "old": "  });\n  report.benchmarkGates = benchmarkGates;\n  saveReport();\n  const pctText = (v) => (v === null || v === undefined ? \"n/a\" : (v * 100).toFixed(1) + \"%\");\n  const g = benchmarkGates;",
+  "new": "  });\n  report.benchmarkGates = benchmarkGates;\n  await saveReport();\n  const pctText = (v) => (v === null || v === undefined ? \"n/a\" : (v * 100).toFixed(1) + \"%\");\n  const g = benchmarkGates;",
+  "oldStart": 1274,
+  "oldLines": 5,
+  "newStart": 1438,
+  "newLines": 5
+ },
+ {
+  "old": "}\nreport.calls = calls;\nsaveReport();\nconsole.log(`iso3d-batch: tasks=${tasks.length} calls=${calls} dryRun=${DRY_RUN} report=${REPORT}`);",
+  "new": "}\nreport.calls = calls;\nawait saveReport();\nconsole.log(`iso3d-batch: tasks=${tasks.length} calls=${calls} dryRun=${DRY_RUN} report=${REPORT}`);",
+  "oldStart": 1285,
+  "oldLines": 4,
+  "newStart": 1449,
+  "newLines": 4
+ }
+]

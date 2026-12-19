@@ -1,0 +1,203 @@
+name: R2 AI Render (version-agnostic v12+ pipeline, zero local disk)
+
+on:
+  workflow_dispatch:
+    inputs:
+      prefix:
+        description: "R2 source prefix(es), comma separated (e.g. tmp/base-tiles/newyork/50057068061/)"
+        required: false
+        default: ""
+        type: string
+      out_prefix:
+        description: "R2 output prefix (e.g. tmp/renders/newyork/50057068061/)"
+        required: true
+        type: string
+      tiles:
+        description: "Optional explicit r2:<key>[::CLASS],... tile list"
+        required: false
+        default: ""
+        type: string
+      styles:
+        description: "Styles (all or comma list: isometric,studioghibli,cyberpunk,sinosphere,rainforest)"
+        required: false
+        default: "all"
+        type: string
+      upstream:
+        description: "Upstream source (auto = newest of imageschedule2/imageschedule)"
+        required: false
+        default: "auto"
+        type: choice
+        options: ["auto", "imageschedule2", "imageschedule"]
+      upstream_ref:
+        description: "Upstream branch"
+        required: false
+        default: "main"
+        type: string
+      two_stage:
+        description: "Two-stage (one paid base call per tile + style transfer)"
+        required: false
+        default: true
+        type: boolean
+      base_style:
+        description: "Base style for two-stage"
+        required: false
+        default: "isometric"
+        type: string
+      geometry_proxy:
+        description: "Geometry proxy pre-pass"
+        required: false
+        default: true
+        type: boolean
+      deterministic_sparse:
+        description: "Deterministic bypass for sparse built tiles"
+        required: false
+        default: true
+        type: boolean
+      deterministic_max_built:
+        description: "Deterministic max built fraction"
+        required: false
+        default: "0.08"
+        type: string
+      water_composite:
+        description: "Water composite pass"
+        required: false
+        default: true
+        type: boolean
+      light_normalize:
+        description: "Light normalize outputs"
+        required: false
+        default: true
+        type: boolean
+      infill_houses:
+        description: "Candidate-house infill"
+        required: false
+        default: true
+        type: boolean
+      infill_trees:
+        description: "Park-tree infill"
+        required: false
+        default: true
+        type: boolean
+      pre_grain:
+        description: "Pre-encode grain"
+        required: false
+        default: true
+        type: boolean
+      detail_refine:
+        description: "Detail refine pass"
+        required: false
+        default: false
+        type: boolean
+      seed:
+        description: "Seed"
+        required: false
+        default: "42"
+        type: string
+      max_calls:
+        description: "Max paid FLUX calls"
+        required: false
+        default: "25"
+        type: string
+      max_tiles:
+        description: "Max tiles (0 = all; after sharding)"
+        required: false
+        default: "0"
+        type: string
+      shard_index:
+        description: "Shard index (0-based)"
+        required: false
+        default: "0"
+        type: string
+      shard_count:
+        description: "Shard count"
+        required: false
+        default: "1"
+        type: string
+      skip_existing:
+        description: "Skip cells whose render already exists in R2"
+        required: false
+        default: true
+        type: boolean
+      dry_run:
+        description: "Dry run (no FLUX calls, nothing written)"
+        required: false
+        default: true
+        type: boolean
+      confirm_paid:
+        description: "Confirm paid FLUX run (required when dry_run=false)"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Smoke tests (offline)
+        run: npm run smoke
+      - name: Paid-run gate
+        if: ${{ !inputs.dry_run && !inputs.confirm_paid }}
+        run: |
+          echo "Refusing paid FLUX run: set confirm_paid=true after approving the tile count and estimated cost."
+          exit 1
+      - name: Sync latest upstream pipeline and run R2-native render
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_DATALAKE_ACCOUNT_ID: ${{ secrets.R2_DATALAKE_ACCOUNT_ID }}
+          R2_DATALAKE_ACCESS_KEY_ID: ${{ secrets.R2_DATALAKE_ACCESS_KEY_ID }}
+          R2_DATALAKE_SECRET_ACCESS_KEY: ${{ secrets.R2_DATALAKE_SECRET_ACCESS_KEY }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          PREFIX: ${{ inputs.prefix }}
+          OUT_PREFIX: ${{ inputs.out_prefix }}
+          TILES: ${{ inputs.tiles }}
+          STYLES: ${{ inputs.styles }}
+          UPSTREAM: ${{ inputs.upstream }}
+          UPSTREAM_REF: ${{ inputs.upstream_ref }}
+          TWO_STAGE: ${{ inputs.two_stage }}
+          BASE_STYLE: ${{ inputs.base_style }}
+          GEOMETRY_PROXY: ${{ inputs.geometry_proxy }}
+          DETERMINISTIC_SPARSE: ${{ inputs.deterministic_sparse }}
+          DET_MAX_BUILT: ${{ inputs.deterministic_max_built }}
+          WATER_COMPOSITE: ${{ inputs.water_composite }}
+          LIGHT_NORMALIZE: ${{ inputs.light_normalize }}
+          INFILL_HOUSES: ${{ inputs.infill_houses }}
+          INFILL_TREES: ${{ inputs.infill_trees }}
+          PRE_GRAIN: ${{ inputs.pre_grain }}
+          DETAIL_REFINE: ${{ inputs.detail_refine }}
+          SEED: ${{ inputs.seed }}
+          MAX_CALLS: ${{ inputs.max_calls }}
+          MAX_TILES: ${{ inputs.max_tiles }}
+          SHARD_INDEX: ${{ inputs.shard_index }}
+          SHARD_COUNT: ${{ inputs.shard_count }}
+          SKIP_EXISTING: ${{ inputs.skip_existing }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          ARGS=(--r2-out-prefix "$OUT_PREFIX" --styles "$STYLES" --seed "$SEED" --max-calls "$MAX_CALLS" --upstream "$UPSTREAM" --ref "$UPSTREAM_REF")
+          if [ -n "$PREFIX" ]; then ARGS+=(--r2-prefix "$PREFIX"); fi
+          if [ -n "$TILES" ]; then ARGS+=(--tiles "$TILES"); fi
+          if [ "$TWO_STAGE" = "true" ]; then ARGS+=(--two-stage --base-style "$BASE_STYLE"); fi
+          if [ "$GEOMETRY_PROXY" = "true" ]; then ARGS+=(--geometry-proxy); fi
+          if [ "$DETERMINISTIC_SPARSE" = "true" ]; then ARGS+=(--deterministic-sparse --deterministic-max-built "$DET_MAX_BUILT"); fi
+          if [ "$WATER_COMPOSITE" = "true" ]; then ARGS+=(--water-composite); fi
+          if [ "$LIGHT_NORMALIZE" = "true" ]; then ARGS+=(--light-normalize); fi
+          if [ "$INFILL_HOUSES" = "true" ]; then ARGS+=(--infill-houses); fi
+          if [ "$INFILL_TREES" = "true" ]; then ARGS+=(--infill-trees); fi
+          if [ "$PRE_GRAIN" = "true" ]; then ARGS+=(--pre-grain); fi
+          if [ "$DETAIL_REFINE" = "true" ]; then ARGS+=(--detail-refine); fi
+          if [ "$SKIP_EXISTING" = "true" ] && [ "$DRY_RUN" != "true" ]; then ARGS+=(--skip-existing); fi
+          if [ "$DRY_RUN" = "true" ]; then ARGS+=(--dry-run); fi
+          if [ "$MAX_TILES" != "0" ]; then ARGS+=(--max-tiles "$MAX_TILES"); fi
+          if [ "$SHARD_COUNT" != "1" ]; then ARGS+=(--shard-index "$SHARD_INDEX" --shard-count "$SHARD_COUNT"); fi
+          node scripts/r2airender.mjs "${ARGS[@]}"
