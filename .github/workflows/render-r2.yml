@@ -25,13 +25,13 @@ on:
       upstream:
         description: "Upstream source (auto = newest of imageschedule2/imageschedule)"
         required: false
-        default: "auto"
+        default: "imageschedule2"
         type: choice
         options: ["auto", "imageschedule2", "imageschedule"]
       upstream_ref:
         description: "Upstream branch"
         required: false
-        default: "main"
+        default: "v34-contour"
         type: string
       two_stage:
         description: "Two-stage (one paid base call per tile + style transfer)"
@@ -88,6 +88,11 @@ on:
         required: false
         default: false
         type: boolean
+      contour_input:
+        description: "v34 contour-input (raw satellite + qa_mask contours + smallHouse3d home icons)"
+        required: false
+        default: true
+        type: boolean
       seed:
         description: "Seed"
         required: false
@@ -97,6 +102,21 @@ on:
         description: "Max paid FLUX calls"
         required: false
         default: "25"
+        type: string
+      concurrency:
+        description: "CF Workers AI concurrency (auto or integer >= 1)"
+        required: false
+        default: "auto"
+        type: string
+      min_concurrency:
+        description: "Min auto-scaling concurrency"
+        required: false
+        default: "2"
+        type: string
+      max_concurrency:
+        description: "Max auto-scaling concurrency"
+        required: false
+        default: "32"
         type: string
       max_tiles:
         description: "Max tiles (0 = all; after sharding)"
@@ -175,8 +195,12 @@ jobs:
           INFILL_TREES: ${{ inputs.infill_trees }}
           PRE_GRAIN: ${{ inputs.pre_grain }}
           DETAIL_REFINE: ${{ inputs.detail_refine }}
+          CONTOUR_INPUT: ${{ inputs.contour_input }}
           SEED: ${{ inputs.seed }}
           MAX_CALLS: ${{ inputs.max_calls }}
+          CONCURRENCY: ${{ inputs.concurrency }}
+          MIN_CONCURRENCY: ${{ inputs.min_concurrency }}
+          MAX_CONCURRENCY: ${{ inputs.max_concurrency }}
           MAX_TILES: ${{ inputs.max_tiles }}
           SHARD_INDEX: ${{ inputs.shard_index }}
           SHARD_COUNT: ${{ inputs.shard_count }}
@@ -184,7 +208,7 @@ jobs:
           DRY_RUN: ${{ inputs.dry_run }}
         run: |
           set -euo pipefail
-          ARGS=(--r2-out-prefix "$OUT_PREFIX" --styles "$STYLES" --seed "$SEED" --max-calls "$MAX_CALLS" --upstream "$UPSTREAM" --ref "$UPSTREAM_REF")
+          ARGS=(--r2-out-prefix "$OUT_PREFIX" --styles "$STYLES" --seed "$SEED" --max-calls "$MAX_CALLS" --concurrency "$CONCURRENCY" --min-concurrency "$MIN_CONCURRENCY" --max-concurrency "$MAX_CONCURRENCY" --upstream "$UPSTREAM" --ref "$UPSTREAM_REF")
           if [ -n "$PREFIX" ]; then ARGS+=(--r2-prefix "$PREFIX"); fi
           if [ -n "$TILES" ]; then ARGS+=(--tiles "$TILES"); fi
           if [ "$TWO_STAGE" = "true" ]; then ARGS+=(--two-stage --base-style "$BASE_STYLE"); fi
@@ -196,6 +220,7 @@ jobs:
           if [ "$INFILL_TREES" = "true" ]; then ARGS+=(--infill-trees); fi
           if [ "$PRE_GRAIN" = "true" ]; then ARGS+=(--pre-grain); fi
           if [ "$DETAIL_REFINE" = "true" ]; then ARGS+=(--detail-refine); fi
+          if [ "$CONTOUR_INPUT" = "true" ]; then ARGS+=(--contour-input); fi
           if [ "$SKIP_EXISTING" = "true" ] && [ "$DRY_RUN" != "true" ]; then ARGS+=(--skip-existing); fi
           if [ "$DRY_RUN" = "true" ]; then ARGS+=(--dry-run); fi
           if [ "$MAX_TILES" != "0" ]; then ARGS+=(--max-tiles "$MAX_TILES"); fi

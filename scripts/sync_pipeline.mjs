@@ -14,6 +14,7 @@ import { applyR2Patch } from "./lib/r2_patch.mjs";
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const PATCH_FILE = path.join(REPO_ROOT, "scripts", "patches", "r2-native.patch.json");
 export const R2_STORE_FILE = path.join(REPO_ROOT, "scripts", "lib", "r2_store.mjs");
+export const CF_CONCURRENCY_FILE = path.join(REPO_ROOT, "scripts", "lib", "cf_ai_concurrency.mjs");
 export const DEFAULT_DEST = path.join(REPO_ROOT, "pipeline");
 export const UPSTREAM_REPOS = { imageschedule2: "ayeeff/imageschedule2", imageschedule: "ayeeff/imageschedule" };
 
@@ -49,7 +50,11 @@ function cloneCandidate(repo, ref, tmpRoot) {
     fs.rmSync(dir, { recursive: true, force: true });
     git(["clone", "--depth", "1", "--sparse", "--branch", ref, url, dir]);
   }
-  git(["-C", dir, "sparse-checkout", "set", "scripts"]);
+  try {
+    git(["-C", dir, "sparse-checkout", "set", "--no-cone", "/scripts", "/*_ref*.jpg"]);
+  } catch {
+    git(["-C", dir, "sparse-checkout", "set", "scripts"]);
+  }
   return inspectLocal(dir, repo, repo);
 }
 
@@ -92,8 +97,13 @@ export async function syncPipeline({ from = "", upstream = "auto", ref = "main",
       fs.copyFileSync(path.join(srcLib, name), path.join(dest, "lib", name));
       libCount++;
     }
-    // Our R2 store always wins over any same-named file from upstream.
+    for (const name of fs.readdirSync(source.dir)) {
+      if (!/_ref.*\.jpg$/i.test(name)) continue;
+      fs.copyFileSync(path.join(source.dir, name), path.join(dest, name));
+    }
+    // Our R2 store and auto-scaling concurrency controller always win over any same-named file from upstream.
     fs.copyFileSync(R2_STORE_FILE, path.join(dest, "lib", "r2_store.mjs"));
+    fs.copyFileSync(CF_CONCURRENCY_FILE, path.join(dest, "lib", "cf_ai_concurrency.mjs"));
 
     const raw = fs.readFileSync(source.batchPath, "utf8").replace(/\r\n/g, "\n");
     const ops = JSON.parse(fs.readFileSync(PATCH_FILE, "utf8"));
